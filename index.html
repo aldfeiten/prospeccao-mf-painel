@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Prospecção MF Infostore</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--mg:#B5115A;--mg2:#8e0d47;--ink:#111;--mut:#666;--ln:#e4e4e4;--bg:#fff;--soft:#f6f6f6;
+  --a:#B5115A;--b:#1f6feb;--c:#7a7a7a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:15px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit}
+.hide{display:none!important}
+/* login */
+#login{min-height:100vh;display:grid;place-items:center;background:#111;padding:20px}
+#login form{background:#fff;padding:32px;border-radius:14px;width:min(380px,100%);display:grid;gap:12px}
+#login h1{margin:0;font-size:24px}#login h1 b{color:var(--mg)}
+#login p{margin:0;color:var(--mut);font-size:14px}
+input[type=email],input[type=password],input[type=search],select,textarea{width:100%;padding:10px 12px;border:1px solid #ccc;border-radius:8px;font-size:16px;background:#fff;color:var(--ink)}
+.btn{padding:10px 14px;border-radius:8px;border:0;background:var(--mg);color:#fff;font-weight:600;cursor:pointer;min-height:42px}
+.btn:hover{background:var(--mg2)}.btn.sec{background:#fff;color:var(--ink);border:1px solid #ccc}
+.btn.wa{background:#128c4a}.btn.sm{padding:6px 10px;min-height:34px;font-size:13px}
+.erro{color:#c00;font-size:14px;min-height:1em}
+/* app */
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:#111;color:#fff;flex-wrap:wrap}
+header h1{margin:0;font-size:18px;flex:1}header h1 b{color:#ff4f9a}
+header .meta{font-size:12px;color:#bbb}
+#filtros{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--ln);background:var(--soft)}
+#filtros label{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}
+#filtros .grp{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#raio{width:140px;accent-color:var(--mg)}
+#busca{width:220px}
+#fstatus{width:auto}
+.chip{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
+.cA{background:var(--a)}.cB{background:var(--b)}.cC{background:var(--c)}
+#totais{display:flex;gap:16px;padding:8px 16px;font-size:14px;border-bottom:1px solid var(--ln);flex-wrap:wrap;align-items:center}
+#totais b{font-size:18px}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:calc(100vh - 160px);min-height:480px}
+#mapa{height:100%}
+#lista{overflow-y:auto;border-left:1px solid var(--ln)}
+.card{padding:12px 16px;border-bottom:1px solid var(--ln);cursor:pointer}
+.card:hover,.card.sel{background:#fdf2f7}
+.card h3{margin:0 0 2px;font-size:15px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.card .sub{color:var(--mut);font-size:13px}
+.tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#eee;color:#333;font-weight:500}
+.tag.rec{background:#ffe3ef;color:var(--mg2)}.tag.warn{background:#fff3cd;color:#7a5600}
+.st{font-size:11px;padding:1px 6px;border-radius:4px;font-weight:600}
+.st-novo{background:#eee}.st-contatado{background:#dbeafe}.st-interessado{background:#fef3c7}.st-cliente{background:#d1fae5}.st-descartado{background:#f3f4f6;color:#999}
+.det{margin-top:10px;display:grid;gap:8px;cursor:default}
+.det .linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.det textarea{min-height:60px}
+.det .acao{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#mais{margin:14px auto;display:block}
+.vazio{padding:30px;text-align:center;color:var(--mut)}
+@media(max-width:860px){main{grid-template-columns:1fr;height:auto}#mapa{height:45vh}#lista{border-left:0}#busca{width:100%}}
+</style>
+</head>
+<body>
+
+<section id="login">
+  <form id="flogin">
+    <h1><b>MF</b> Prospecção</h1>
+    <p>Acesso restrito aos sócios da MF Infostore.</p>
+    <input type="email" id="lemail" placeholder="E-mail" autocomplete="username" required>
+    <input type="password" id="lsenha" placeholder="Senha" autocomplete="current-password" required>
+    <button class="btn" type="submit">Entrar</button>
+    <div class="erro" id="lerro"></div>
+  </form>
+</section>
+
+<section id="app" class="hide">
+  <header>
+    <h1><b>MF</b> Prospecção B2B</h1>
+    <span class="meta" id="base"></span>
+    <label style="font-size:13px;display:flex;gap:6px;align-items:center">Eu sou
+      <select id="eu" style="width:auto;padding:4px 8px;font-size:14px">
+        <option value="">escolher</option><option>Alfredo</option><option>Mariana</option><option>Carlos</option>
+      </select></label>
+    <button class="btn sec sm" id="sair">Sair</button>
+  </header>
+
+  <div id="filtros">
+    <div class="grp"><label>Raio <input type="range" id="raio" min="1" max="40" value="10"> <b id="raiov">10 km</b></label></div>
+    <div class="grp">
+      <label><input type="checkbox" class="cam" value="A" checked> <span class="chip cA">A</span> Lan house, arena, assistência</label>
+      <label><input type="checkbox" class="cam" value="B" checked> <span class="chip cB">B</span> TI, design, vídeo</label>
+      <label><input type="checkbox" class="cam" value="C"> <span class="chip cC">C</span> Escritórios</label>
+    </div>
+    <div class="grp">
+      <label><input type="checkbox" id="principal"> Só CNAE principal</label>
+      <label><input type="checkbox" id="recem"> Só abertas há 90 dias</label>
+      <label><input type="checkbox" id="virtual"> Incluir endereço virtual</label>
+    </div>
+    <div class="grp">
+      <select id="fstatus">
+        <option value="">Todos os status</option><option value="novo">Novo</option><option value="contatado">Contatado</option>
+        <option value="interessado">Interessado</option><option value="cliente">Cliente</option><option value="descartado">Descartado</option>
+        <option value="abertos">Sem descartados</option>
+      </select>
+      <input type="search" id="busca" placeholder="Nome, bairro ou CNPJ">
+    </div>
+  </div>
+
+  <div id="totais"></div>
+
+  <main>
+    <div id="mapa"></div>
+    <div id="lista"></div>
+  </main>
+</section>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL = "https://fawzjsptitndscsenjdg.supabase.co";
+const SB_KEY = "sb_publishable_bEG5T5vIN6F78HNKqVu9eA_Ft4SNq8S";
+const LOJA = [-25.4158939, -49.2353424];
+const COR = {A: "#B5115A", B: "#1f6feb", C: "#7a7a7a"};
+const PAGINA = 500;
+const sb = supabase.createClient(SB_URL, SB_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls = {get: k => { try { return localStorage.getItem(k) } catch { return null } },
+            set: (k, v) => { try { localStorage.setItem(k, v) } catch {} }};
+
+let mapa, camada, circulo, leads = [], aberto = null, pular = 0, temMais = false, timer;
+
+// ---------- login ----------
+$("flogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("lerro").textContent = "Entrando...";
+  const { error } = await sb.auth.signInWithPassword({ email: $("lemail").value.trim(), password: $("lsenha").value });
+  $("lerro").textContent = error ? "E-mail ou senha incorretos." : "";
+  if (!error) iniciar();
+});
+$("sair").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+sb.auth.getSession().then(({ data }) => { if (data.session) iniciar(); });
+
+// ---------- app ----------
+function iniciar() {
+  $("login").classList.add("hide"); $("app").classList.remove("hide");
+  $("eu").value = ls.get("mf_eu") || "";
+  $("eu").addEventListener("change", () => ls.set("mf_eu", $("eu").value));
+  if (!mapa) {
+    mapa = L.map("mapa", { preferCanvas: true }).setView(LOJA, 12);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(mapa);
+    L.marker(LOJA, { title: "MF Infostore" }).addTo(mapa).bindPopup("<b>MF Infostore</b><br>Fagundes Varela, 632");
+    camada = L.layerGroup().addTo(mapa);
+    circulo = L.circle(LOJA, { radius: 10000, color: "#B5115A", weight: 1.5, fillOpacity: .03 }).addTo(mapa);
+  }
+  for (const el of document.querySelectorAll("#filtros input, #filtros select"))
+    el.addEventListener(el.type === "search" || el.type === "range" ? "input" : "change", () => {
+      $("raiov").textContent = $("raio").value + " km";
+      clearTimeout(timer); timer = setTimeout(() => buscar(true), 350);
+    });
+  sb.from("leads").select("base_receita").limit(1).then(({ data }) => {
+    if (data && data[0]) $("base").textContent = "Base Receita " + data[0].base_receita;
+  });
+  buscar(true);
+}
+
+function filtros() {
+  const st = $("fstatus").value;
+  return {
+    raio_km: +$("raio").value,
+    camadas: [...document.querySelectorAll(".cam:checked")].map(c => c.value),
+    so_principal: $("principal").checked, so_recem: $("recem").checked,
+    incluir_virtual: $("virtual").checked,
+    status_f: st === "" ? null : st === "abertos" ? ["novo","contatado","interessado","cliente"] : [st],
+    texto: $("busca").value.trim() || null,
+  };
+}
+
+async function buscar(reset) {
+  if (reset) { pular = 0; leads = []; aberto = null; $("lista").innerHTML = '<div class="vazio">Carregando...</div>'; }
+  const f = filtros();
+  if (!f.camadas.length) { leads = []; desenhar(); $("totais").innerHTML = "Escolha ao menos uma camada."; return; }
+  circulo.setRadius(f.raio_km * 1000);
+  const [r, t] = await Promise.all([
+    sb.rpc("buscar_leads", { ...f, limite: PAGINA, pular }),
+    reset ? sb.rpc("contar_leads", f) : Promise.resolve(null),
+  ]);
+  if (r.error) {
+    if (/JWT|auth/i.test(r.error.message)) { await sb.auth.signOut(); location.reload(); return; }
+    $("lista").innerHTML = '<div class="vazio">Erro ao buscar: ' + esc(r.error.message) + "</div>"; return;
+  }
+  leads = leads.concat(r.data); temMais = r.data.length === PAGINA; pular += r.data.length;
+  if (t && !t.error) {
+    const tot = t.data.reduce((s, x) => s + Number(x.total), 0);
+    $("totais").innerHTML = `<span><b>${tot.toLocaleString("pt-BR")}</b> leads</span>` +
+      t.data.map(x => `<span><span class="chip c${esc(x.camada)}">${esc(x.camada)}</span> ${Number(x.total).toLocaleString("pt-BR")}</span>`).join("") +
+      `<span style="margin-left:auto"><button class="btn sec sm" id="csv">Baixar lista (CSV)</button></span>`;
+    $("csv").addEventListener("click", baixarCSV);
+  }
+  desenhar();
+}
+
+function celular(t) {
+  const n = (t || "").replace(/\D/g, "");
+  if (n.length === 11 && n[2] === "9") return n;                 // (41) 9xxxx-xxxx
+  if (n.length === 10 && "6789".includes(n[2])) return n.slice(0, 2) + "9" + n.slice(2); // formato antigo sem o 9
+  return null;
+}
+function tel(l) { return celular(l.telefone1) || celular(l.telefone2); }
+function fmtTel(n) { n = (n || "").replace(/\D/g, ""); if (n.length < 10) return n;
+  return `(${n.slice(0,2)}) ${n.slice(2, n.length - 4)}-${n.slice(-4)}`; }
+function fmtCnpj(c) { return c.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, "$1.$2.$3/$4-$5"); }
+function nome(l) { return l.nome_fantasia || l.razao_social || fmtCnpj(l.cnpj); }
+
+const MSG = {
+  A: n => `vi que a ${n} trabalha com computadores. A MF Infostore é uma loja de hardware aqui de Curitiba: peças novas e seminovas com garantia, e também compramos ou pegamos na troca peças usadas. Posso te passar nossos preços para revenda e manutenção?`,
+  B: n => `vi que a ${n} trabalha com tecnologia e criação. A MF Infostore é uma loja de hardware aqui de Curitiba: montamos e fazemos upgrade de PCs para trabalho (render, edição, desenvolvimento), com peças novas e seminovas com garantia. Posso te mandar algumas configurações?`,
+  C: n => `a MF Infostore é uma loja de hardware aqui de Curitiba. Montamos e fazemos upgrade de computadores para escritório, com peças novas e seminovas com garantia. Se precisar de máquina nova ou de um upgrade na equipe da ${n}, posso te mandar um orçamento?`,
+};
+function mensagem(l) {
+  const eu = $("eu").value || "equipe";
+  return `Olá! Aqui é ${eu === "equipe" ? "da equipe" : "o " + eu} da MF Infostore. ` +
+    MSG[l.camada](nome(l)) +
+    "\n\nSe preferir não receber mensagens, é só me avisar.";
+}
+
+function desenhar() {
+  camada.clearLayers();
+  for (const l of leads) if (l.lat) {
+    const m = L.circleMarker([l.lat, l.lon], { radius: l.recem_aberta ? 6 : 4, weight: l.recem_aberta ? 2 : 0.5,
+      color: l.recem_aberta ? "#000" : "#fff", fillColor: COR[l.camada], fillOpacity: l.status === "descartado" ? .25 : .85 });
+    m.bindTooltip(esc(nome(l)));
+    m.on("click", () => abrir(l.cnpj, true));
+    camada.addLayer(m);
+  }
+  if (!leads.length) { $("lista").innerHTML = '<div class="vazio">Nenhum lead com esses filtros.</div>'; return; }
+  $("lista").innerHTML = leads.map(card).join("") +
+    (temMais ? '<button class="btn sec" id="mais">Carregar mais</button>' : "");
+  if (temMais) $("mais").addEventListener("click", () => buscar(false));
+  for (const el of document.querySelectorAll(".card")) el.addEventListener("click", ev => {
+    if (ev.target.closest(".det")) return;
+    abrir(el.dataset.c, false);
+  });
+  if (aberto) ligarDetalhe(aberto);
+}
+
+function card(l) {
+  const sel = l.cnpj === aberto;
+  const tags = [
+    l.recem_aberta ? '<span class="tag rec">aberta há pouco</span>' : "",
+    l.cnae_alvo_tipo === "secundário" ? '<span class="tag">CNAE secundário</span>' : "",
+    l.mei ? '<span class="tag">MEI</span>' : "",
+    l.endereco_virtual ? '<span class="tag warn">endereço virtual</span>' : "",
+    l.contato_contador ? '<span class="tag warn">contato do contador</span>' : "",
+  ].join(" ");
+  return `<div class="card${sel ? " sel" : ""}" data-c="${esc(l.cnpj)}">
+    <h3><span class="chip c${esc(l.camada)}">${esc(l.camada)}</span> ${esc(nome(l))}
+      <span class="st st-${esc(l.status)}">${esc(l.status)}</span></h3>
+    <div class="sub">${esc(l.cnae_alvo_desc)} · ${l.distancia_km != null ? esc(Number(l.distancia_km).toFixed(1).replace(".", ",")) + " km" : "sem local"} · ${esc(l.bairro)}${l.municipio !== "CURITIBA" ? ", " + esc(l.municipio) : ""}</div>
+    <div class="sub">${tags}</div>
+    ${sel ? detalhe(l) : ""}
+  </div>`;
+}
+
+function detalhe(l) {
+  const cel = tel(l);
+  const end = `${l.logradouro} ${l.numero}${l.complemento ? ", " + l.complemento : ""} - ${l.bairro}, ${l.municipio}`;
+  const gmaps = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(nome(l) + " " + end);
+  const wa = cel ? "https://wa.me/55" + cel + "?text=" + encodeURIComponent(mensagem(l)) : null;
+  return `<div class="det">
+    <div class="sub">${esc(l.razao_social)} · CNPJ ${esc(fmtCnpj(l.cnpj))}<br>
+      Aberta em ${esc(l.data_abertura ? l.data_abertura.split("-").reverse().join("/") : "?")} · Porte ${esc(l.porte)} · Capital R$ ${Number(l.capital_social || 0).toLocaleString("pt-BR")}<br>
+      ${esc(end)}<br>
+      Tel: ${esc(fmtTel(l.telefone1)) || "não informado"}${l.telefone2 ? " / " + esc(fmtTel(l.telefone2)) : ""} · ${esc(l.email || "sem e-mail")}</div>
+    ${l.contato_contador ? '<div class="sub" style="color:#7a5600">O contato acima parece ser do escritório de contabilidade. Procure o telefone da empresa no Google.</div>' : ""}
+    <div class="linha">
+      ${wa ? `<a class="btn wa sm" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp com mensagem pronta</a>` : '<span class="sub">Sem celular cadastrado</span>'}
+      <a class="btn sec sm" href="${esc(gmaps)}" target="_blank" rel="noopener">Ver no Google</a>
+    </div>
+    <div class="acao">
+      <select id="d-status">${["novo","contatado","interessado","cliente","descartado"].map(s => `<option${s === l.status ? " selected" : ""}>${s}</option>`).join("")}</select>
+      <select id="d-resp"><option value="">responsável</option>${["Alfredo","Mariana","Carlos"].map(s => `<option${s === l.responsavel ? " selected" : ""}>${s}</option>`).join("")}</select>
+    </div>
+    <textarea id="d-nota" placeholder="Anotações (o que conversaram, próximo passo)">${esc(l.nota || "")}</textarea>
+    <div class="linha"><button class="btn sm" id="d-salvar">Salvar</button><span class="sub" id="d-msg">${l.status_em ? "Atualizado em " + esc(new Date(l.status_em).toLocaleString("pt-BR")) : ""}</span></div>
+  </div>`;
+}
+
+function abrir(cnpj, rolar) {
+  aberto = aberto === cnpj ? null : cnpj;
+  desenhar();
+  const el = document.querySelector(`.card[data-c="${CSS.escape(cnpj)}"]`);
+  if (el && rolar) el.scrollIntoView({ behavior: "smooth", block: "start" });
+  const l = leads.find(x => x.cnpj === cnpj);
+  if (aberto && l && l.lat) mapa.panTo([l.lat, l.lon]);
+}
+
+function ligarDetalhe(cnpj) {
+  const btn = $("d-salvar"); if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const l = leads.find(x => x.cnpj === cnpj);
+    const reg = { cnpj, status: $("d-status").value, responsavel: $("d-resp").value || $("eu").value || null, nota: $("d-nota").value || null };
+    $("d-msg").textContent = "Salvando...";
+    const { error } = await sb.from("acompanhamento").upsert(reg);
+    if (error) { $("d-msg").textContent = "Erro: " + error.message; return; }
+    Object.assign(l, reg, { status_em: new Date().toISOString() });
+    desenhar();
+    $("d-msg").textContent = "Salvo.";
+  });
+}
+
+function baixarCSV() {
+  const cols = ["camada","status","responsavel","nome_fantasia","razao_social","cnpj","cnae_alvo_desc","cnae_alvo_tipo","data_abertura",
+    "porte","mei","distancia_km","logradouro","numero","complemento","bairro","municipio","telefone1","telefone2","email","contato_contador","nota"];
+  const q = v => '"' + String(v ?? "").replace(/"/g, '""') + '"';
+  const txt = "﻿" + cols.join(";") + "\n" + leads.map(l => cols.map(c => q(l[c])).join(";")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([txt], { type: "text/csv;charset=utf-8" }));
+  a.download = "prospeccao-mf.csv"; a.click();
+}
+}
+</script>
+</body>
+</html>

@@ -55,6 +55,12 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:cal
 .det textarea{min-height:60px}
 .det .acao{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #mais{margin:14px auto;display:block}
+#pcnae{padding:12px 16px;border-bottom:1px solid var(--ln);background:#fff;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+#pcnae h4{margin:0 0 6px;font-size:14px;display:flex;gap:8px;align-items:center}
+#pcnae h4 button{font-size:12px;background:none;border:0;color:var(--mg);cursor:pointer;padding:0;text-decoration:underline}
+#pcnae label{display:flex;gap:6px;font-size:13px;padding:2px 0;align-items:flex-start}
+#pcnae label small{color:var(--mut);margin-left:auto;white-space:nowrap}
+#bcnae.ativo{background:var(--mg);color:#fff;border-color:var(--mg)}
 .vazio{padding:30px;text-align:center;color:var(--mut)}
 @media(max-width:860px){main{grid-template-columns:1fr;height:auto}#mapa{height:45vh}#lista{border-left:0}#busca{width:100%}}
 </style>
@@ -94,6 +100,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:cal
       <label><input type="checkbox" id="principal"> Só CNAE principal</label>
       <label><input type="checkbox" id="recem"> Só abertas há 90 dias</label>
       <label><input type="checkbox" id="virtual"> Incluir endereço virtual</label>
+      <select id="fmei" style="width:auto">
+        <option value="todos">Com e sem MEI</option><option value="sem">Sem MEI</option><option value="so">Só MEI</option>
+      </select>
+      <button class="btn sec sm" id="bcnae" type="button">CNAEs: todos</button>
     </div>
     <div class="grp">
       <select id="fstatus">
@@ -105,6 +115,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:cal
     </div>
   </div>
 
+  <div id="pcnae" class="hide"></div>
   <div id="totais"></div>
 
   <main>
@@ -128,6 +139,7 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 const ls = {get: k => { try { return localStorage.getItem(k) } catch { return null } },
             set: (k, v) => { try { localStorage.setItem(k, v) } catch {} }};
 
+let cnaesSel = null, cnaeLista = [];
 let mapa, camada, circulo, leads = [], aberto = null, pular = 0, temMais = false, timer;
 
 // ---------- login ----------
@@ -162,7 +174,36 @@ function iniciar() {
   sb.from("leads").select("base_receita").limit(1).then(({ data }) => {
     if (data && data[0]) $("base").textContent = "Base Receita " + data[0].base_receita;
   });
+  sb.rpc("listar_cnaes").then(({ data }) => { cnaeLista = data || []; montarCnaes(); });
+  $("bcnae").addEventListener("click", () => $("pcnae").classList.toggle("hide"));
   buscar(true);
+}
+
+const NOME_CAM = { A: "Camada A", B: "Camada B", C: "Camada C" };
+function montarCnaes() {
+  const grupos = {};
+  for (const c of cnaeLista) (grupos[c.camada] ||= []).push(c);
+  $("pcnae").innerHTML = Object.keys(grupos).sort().map(cam => `<div>
+    <h4><span class="chip c${esc(cam)}">${esc(cam)}</span> ${NOME_CAM[cam]}
+      <button type="button" data-todos="${esc(cam)}">todos</button><button type="button" data-nenhum="${esc(cam)}">nenhum</button></h4>
+    ${grupos[cam].map(c => `<label><input type="checkbox" class="cn" value="${esc(c.cnae)}" ${!cnaesSel || cnaesSel.has(c.cnae) ? "checked" : ""}>
+      <span>${esc(c.descricao)}</span><small>${Number(c.total).toLocaleString("pt-BR")}</small></label>`).join("")}
+  </div>`).join("") || '<div class="sub">Lista de CNAEs indisponível.</div>';
+  for (const el of $("pcnae").querySelectorAll(".cn")) el.addEventListener("change", lerCnaes);
+  for (const b of $("pcnae").querySelectorAll("button")) b.addEventListener("click", () => {
+    const cam = b.dataset.todos || b.dataset.nenhum, marcar = !!b.dataset.todos;
+    const codigos = new Set(cnaeLista.filter(c => c.camada === cam).map(c => c.cnae));
+    for (const el of $("pcnae").querySelectorAll(".cn")) if (codigos.has(el.value)) el.checked = marcar;
+    lerCnaes();
+  });
+}
+function lerCnaes() {
+  const todos = [...$("pcnae").querySelectorAll(".cn")];
+  const marcados = todos.filter(e => e.checked).map(e => e.value);
+  cnaesSel = marcados.length === todos.length ? null : new Set(marcados);
+  $("bcnae").textContent = cnaesSel ? `CNAEs: ${marcados.length} de ${todos.length}` : "CNAEs: todos";
+  $("bcnae").classList.toggle("ativo", !!cnaesSel);
+  clearTimeout(timer); timer = setTimeout(() => buscar(true), 350);
 }
 
 function filtros() {
@@ -174,12 +215,15 @@ function filtros() {
     incluir_virtual: $("virtual").checked,
     status_f: st === "" ? null : st === "abertos" ? ["novo","contatado","interessado","cliente"] : [st],
     texto: $("busca").value.trim() || null,
+    mei_f: $("fmei").value,
+    cnaes: cnaesSel ? [...cnaesSel] : null,
   };
 }
 
 async function buscar(reset) {
   if (reset) { pular = 0; leads = []; aberto = null; $("lista").innerHTML = '<div class="vazio">Carregando...</div>'; }
   const f = filtros();
+  if (f.cnaes && !f.cnaes.length) { leads = []; desenhar(); $("totais").innerHTML = "Nenhum CNAE marcado."; return; }
   if (!f.camadas.length) { leads = []; desenhar(); $("totais").innerHTML = "Escolha ao menos uma camada."; return; }
   circulo.setRadius(f.raio_km * 1000);
   const [r, t] = await Promise.all([

@@ -98,7 +98,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);height:cal
     </div>
     <div class="grp">
       <label><input type="checkbox" id="principal"> Só CNAE principal</label>
-      <label><input type="checkbox" id="recem"> Só abertas há 90 dias</label>
+      <select id="dias" style="width:auto"><option value="">Abertas em qualquer data</option><option value="30">Abertas nos últimos 30 dias</option><option value="60">Abertas nos últimos 60 dias</option><option value="90">Abertas nos últimos 90 dias</option></select>
       <label><input type="checkbox" id="virtual"> Incluir endereço virtual</label>
       <select id="fmei" style="width:auto">
         <option value="todos">Com e sem MEI</option><option value="sem">Sem MEI</option><option value="so">Só MEI</option>
@@ -211,7 +211,7 @@ function filtros() {
   return {
     raio_km: +$("raio").value,
     camadas: [...document.querySelectorAll(".cam:checked")].map(c => c.value),
-    so_principal: $("principal").checked, so_recem: $("recem").checked,
+    so_principal: $("principal").checked, dias_abertura: $("dias").value ? +$("dias").value : null,
     incluir_virtual: $("virtual").checked,
     status_f: st === "" ? null : st === "abertos" ? ["novo","contatado","interessado","cliente"] : [st],
     texto: $("busca").value.trim() || null,
